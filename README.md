@@ -1,2 +1,2 @@
 # gophish-tool
-GoPhish automations / attack tool
+Tool to monitor active GoPhish campaigns and fire additional tooling as credentials come in.
