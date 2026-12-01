@@ -44,6 +44,9 @@ def poll_campaign(session, api_url, campaign_id):
         entry = [email, password, timestamp]
         new_creds.append(entry)
 
+    # TODO: fire callback functions/actions when new creds come in.
+    # ideas: ropctool, roadrecon, findmeaccess, graphrunner, o365 login workflow? duo push?
+
     # not using tabulate here so that alignment stays consistent between different campaigns
     for email, password, timestamp in new_creds:
         print(f"{email:<40} {password:<30} {timestamp}")
@@ -51,8 +54,10 @@ def poll_campaign(session, api_url, campaign_id):
 def main(campaign_name, dotenv_path):
     """
         poll gophish api for more creds related to a particular campaign
-        1. should search by campaign name to get campaign id(s)
-        2. should search across all users for new passwords coming in
+        - searches by campaign name to get campaign id(s)
+        - searches all events for new passwords coming in
+
+        should fire callback functions/tools for when passwords arrive
     """
     load_dotenv(dotenv_path)
     api_key = os.getenv("GOPHISH_API_KEY")
