@@ -1,12 +1,15 @@
 import argparse
+import json
 import os
 import requests
 import urllib3
 
+from time import sleep
 from dotenv import load_dotenv
 from tabulate import tabulate
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+SEEN = set()
 
 def find_active_campaigns(session, api_url, search_term):
     resp = session.get(
@@ -16,13 +19,34 @@ def find_active_campaigns(session, api_url, search_term):
     return [c for c in resp.json().get("campaigns") if search_term.lower() in c["name"].lower() and c["status"] == "In progress"]
 
 def poll_campaign(session, api_url, campaign_id):
-    poll_endpoint = f"/api/campaigns/{campaign_id}/results"
+    resp = session.get(f"{api_url}/api/campaigns/{campaign_id}")
+    resp.raise_for_status()
+    campaign = resp.json()
 
-    response = session.get(api_url+poll_endpoint)
+    timeline = campaign.get("timeline", [])
 
-    results = response.json().get('results')
-    for r in results:
-        print(r)
+    new_creds = []
+    for event in timeline:
+        if event.get("message") != "Submitted Data":
+            continue
+
+        email = event.get("email", "unknown")
+        timestamp = event.get("time", "")
+        key = (campaign_id, email, timestamp)
+        if key in SEEN:
+            continue
+        SEEN.add(key)
+
+        details = json.loads(event.get("details", "{}"))
+        payload = details.get("payload", {})
+        password = payload.get("password", [""])[0]
+
+        entry = [email, password, timestamp]
+        new_creds.append(entry)
+
+    # not using tabulate here so that alignment stays consistent between different campaigns
+    for email, password, timestamp in new_creds:
+        print(f"{email:<40} {password:<30} {timestamp}")
 
 def main(campaign_name):
     """
@@ -52,8 +76,10 @@ def main(campaign_name):
     campaign_ids = [num for num in choice.split()]
     print(f"[*] You selected: {campaign_ids}")
 
-    for campaign_id in campaign_ids:
-        poll_campaign(session, api_url, campaign_id)
+    while True:
+        for campaign_id in campaign_ids:
+            poll_campaign(session, api_url, campaign_id)
+        sleep(3)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="GoPhish tool")
