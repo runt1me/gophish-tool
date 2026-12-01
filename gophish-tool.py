@@ -48,13 +48,13 @@ def poll_campaign(session, api_url, campaign_id):
     for email, password, timestamp in new_creds:
         print(f"{email:<40} {password:<30} {timestamp}")
 
-def main(campaign_name):
+def main(campaign_name, dotenv_path):
     """
         poll gophish api for more creds related to a particular campaign
         1. should search by campaign name to get campaign id(s)
         2. should search across all users for new passwords coming in
     """
-    load_dotenv("/root/bin/.env")
+    load_dotenv(dotenv_path)
     api_key = os.getenv("GOPHISH_API_KEY")
     api_url = os.getenv("GOPHISH_API_URL")
 
@@ -84,6 +84,7 @@ def main(campaign_name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="GoPhish tool")
     parser.add_argument("-c", "--campaign", required=True, help="Campaign name search term")
+    parser.add_argument("--dotenv-path", required=False, default="/root/bin/.env", help="Path to .env file")
     args = parser.parse_args()
     campaign_name = args.campaign.lower()
-    main(campaign_name)
+    main(campaign_name, args.dotenv_path)
