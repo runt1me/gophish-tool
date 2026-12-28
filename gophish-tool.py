@@ -94,7 +94,7 @@ def process_ropc_result(result, email, password):
 
     return ret
 
-def handle_new_creds(username, password, do_ropc):
+def handle_new_creds(email, password, do_ropc):
     """
         Execute actions including the following:
         - run ropctool
