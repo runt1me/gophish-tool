@@ -224,3 +224,7 @@ __marimo__/
 
 # Vim swap files
 *.swp
+
+# Token files
+*access_token*.txt
+*refresh_token*.txt
