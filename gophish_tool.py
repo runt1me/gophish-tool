@@ -41,6 +41,7 @@ def run_roadrecon(access_token, refresh_token, username, db_path=None):
             tokenfile=tokenfile,
             tokens_stdin=False,
             database=db_path,
+            tenant=None,
             mfa=False,
             skip_first_phase=False,
             threads=10,
