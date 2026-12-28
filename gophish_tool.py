@@ -17,18 +17,13 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 SEEN = set()
 
 
-def run_roadrecon(access_token, refresh_token, username, db_path=None):
+def run_roadrecon(token_data, username, db_path=None):
     """
-    Run roadrecon gather using an existing graph.windows.net access token.
+    Run roadrecon gather using a token dict from ropctool.
     Writes token to a temp file and calls gather.main() directly via roadtools lib.
     """
     if not db_path:
         db_path = f"{username}_roadrecon.db"
-
-    token_data = {
-        "accessToken": access_token,
-        "refreshToken": refresh_token,
-    }
 
     with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as tf:
         json.dump(token_data, tf)
@@ -69,12 +64,14 @@ def process_ropc_result(result, email, password):
         for scope in result.keys():
             print(f"[+] Scope: {scope}")
             token_dict = result.get(scope)
-            for token_type in token_dict.keys():
+            for token_type in ("access_token", "refresh_token"):
                 token = token_dict.get(token_type)
+                if not token:
+                    continue
 
                 # build file name to save token
                 username = email.split("@")[0]
-                file_name = f"{username}_{token_type}_{datetime.now().strftime('%Y%m%d-%H%M')}.txt"
+                file_name = f"{username}_{token_type}_{scope}_{datetime.now().strftime('%Y%m%d-%H%M')}.txt"
                 with open(file_name, 'w') as outfile:
                     outfile.write(token)
                 print(f"[+] Wrote {token_type} to {file_name}")
@@ -120,7 +117,7 @@ def handle_new_creds(email, password, do_ropc):
                     # roadrecon caps
                     # roadrecon gui
                     # maybe some additional custom queries -- global admins, etc.
-                    run_roadrecon(tokens["access_token"], tokens["refresh_token"], username)
+                    run_roadrecon(tokens, username)
 
             if ret_code == 2 or ret_code == 3:
                 tokens = result["graph.microsoft.com"]
