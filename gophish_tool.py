@@ -1,10 +1,7 @@
 #!/usr/bin/python
 import argparse
-import io
 import json
 import os
-import re
-import sys
 import tempfile
 import ropctool
 import requests
@@ -69,17 +66,7 @@ def run_roadrecon(token_data, username, db_path=None):
             evade=False,
         )
         print(f"[*] Running roadrecon gather for {username} -> {db_path}")
-        real_stdout = sys.stdout
-        buf = io.StringIO()
-        sys.stdout = buf
-        try:
-            gathermain(args)
-        finally:
-            sys.stdout = real_stdout
-        for line in buf.getvalue().splitlines():
-            if re.match(r'^(Sleeping because of rate-limit hit|sleep)', line, re.IGNORECASE):
-                continue
-            print(line)
+        gathermain(args)
         print(f"[+] ROADrecon gather complete -- database: {db_path}")
         run_roadrecon_policies(db_path, username)
     except Exception as e:
@@ -147,7 +134,6 @@ def handle_new_creds(email, password, do_ropc):
                 tokens = result["graph.windows.net"]
                 choice = input(f"[**] Run roadrecon? (y/N) ")
                 if "y" in choice.lower():
-                    # TODO: roadrecon gui, custom queries (global admins, etc.)
                     run_roadrecon(tokens, username)
 
             if ret_code == 2 or ret_code == 3:
