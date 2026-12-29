@@ -135,7 +135,7 @@ def handle_new_creds(email, password, do_ropc):
     print(f"[+] NEW CREDS: {email}\t{password}")
 
     # TODO: fire callback functions/actions when new creds come in.
-    # ideas: findmeaccess, graphrunner, o365 login workflow? duo push?
+    # ideas: findmeaccess, o365 login workflow? duo push?
     if do_ropc:
         choice = input(f"[**] Run ropctool? (y/N) ")
         if "y" in choice.lower():
@@ -151,10 +151,7 @@ def handle_new_creds(email, password, do_ropc):
                     run_roadrecon(tokens, username)
 
             if ret_code == 2 or ret_code == 3:
-                tokens = result["graph.microsoft.com"]
-                choice = input(f"[**] Run GraphRunner? (y/N) ")
-                if "y" in choice.lower():
-                    print("[!] GraphRunner integration not implemented yet, sorry")
+                print("[+] To search SharePoint/OneDrive, use the following command as a template:\nsearch_tool -t /path/to/access_token -s password")
 
 def find_active_campaigns(session, api_url, search_term):
     resp = session.get(
