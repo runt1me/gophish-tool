@@ -1,7 +1,10 @@
 #!/usr/bin/python
 import argparse
+import io
 import json
 import os
+import re
+import sys
 import tempfile
 import ropctool
 import requests
@@ -12,15 +15,37 @@ from datetime import datetime
 from time import sleep
 from dotenv import load_dotenv
 from tabulate import tabulate
+# i want this to fail at the beginning so it forces you to be in the venv
+from roadtools.roadrecon.gather import main as gathermain
+from roadtools.roadrecon.plugins.policies import AccessPoliciesPlugin
+import roadtools.roadlib.metadef.database as database
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 SEEN = set()
+
+
+def run_roadrecon_policies(db_path, username):
+    """
+    Run the roadrecon policies plugin against an existing roadrecon database.
+    Produces an HTML report of conditional access policies and named locations.
+    """
+    caps_file = f"{username}_caps.html"
+    try:
+        db_url = database.parse_db_argument(db_path)
+        session = database.get_session(database.init(dburl=db_url))
+        plugin = AccessPoliciesPlugin(session, caps_file)
+        print(f"[*] Running roadrecon policies plugin against {db_path}")
+        plugin.main(should_print=True)
+        print(f"[+] Conditional access policies written to {caps_file}")
+    except Exception as e:
+        print(f"[!] ROADrecon policies plugin failed: {e}")
 
 
 def run_roadrecon(token_data, username, db_path=None):
     """
     Run roadrecon gather using a token dict from ropctool.
     Writes token to a temp file and calls gather.main() directly via roadtools lib.
+    Then runs the policies plugin to extract conditional access policies.
     """
     if not db_path:
         db_path = f"{username}_roadrecon.db"
@@ -30,8 +55,6 @@ def run_roadrecon(token_data, username, db_path=None):
         tokenfile = tf.name
 
     try:
-        from roadtools.roadrecon.gather import main as gathermain
-
         args = Namespace(
             tokenfile=tokenfile,
             tokens_stdin=False,
@@ -46,8 +69,19 @@ def run_roadrecon(token_data, username, db_path=None):
             evade=False,
         )
         print(f"[*] Running roadrecon gather for {username} -> {db_path}")
-        gathermain(args)
+        real_stdout = sys.stdout
+        buf = io.StringIO()
+        sys.stdout = buf
+        try:
+            gathermain(args)
+        finally:
+            sys.stdout = real_stdout
+        for line in buf.getvalue().splitlines():
+            if re.match(r'^(Sleeping because of rate-limit hit|sleep)', line, re.IGNORECASE):
+                continue
+            print(line)
         print(f"[+] ROADrecon gather complete -- database: {db_path}")
+        run_roadrecon_policies(db_path, username)
     except Exception as e:
         print(f"[!] ROADrecon gather failed: {e}")
     finally:
@@ -113,10 +147,7 @@ def handle_new_creds(email, password, do_ropc):
                 tokens = result["graph.windows.net"]
                 choice = input(f"[**] Run roadrecon? (y/N) ")
                 if "y" in choice.lower():
-                    # TODO: verify the functionality includes the following:
-                    # roadrecon caps
-                    # roadrecon gui
-                    # maybe some additional custom queries -- global admins, etc.
+                    # TODO: roadrecon gui, custom queries (global admins, etc.)
                     run_roadrecon(tokens, username)
 
             if ret_code == 2 or ret_code == 3:
