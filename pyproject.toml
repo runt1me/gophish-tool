@@ -1,0 +1,18 @@
+[project]
+name = "gophish-tool"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "requests",
+    "python-dotenv",
+    "tabulate",
+    "urllib3",
+    "roadlib",
+    "roadrecon",
+]
+
+[tool.setuptools]
+py-modules = ["search_tool", "gophish_tool"]
+
+[project.scripts]
+search_tool = "search_tool:main_cli"

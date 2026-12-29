@@ -105,7 +105,7 @@ def main(search_term, access_token_file, size, output_dir):
         download_file(headers, f["drive_id"], f["item_id"], f["name"], output_dir)
 
 
-if __name__ == "__main__":
+def main_cli():
     parser = argparse.ArgumentParser(description="Microsoft Graph API Search and Download Tool")
     parser.add_argument("-s", "--search-term", required=True, help="search term for sharepoint/onedrive")
     parser.add_argument("-n", "--number-to-return", default=100, type=int, help="number of search results to return (default: 100)")
@@ -113,3 +113,7 @@ if __name__ == "__main__":
     parser.add_argument("-o", "--output", default=".", help="directory to save downloaded files (default: CWD)")
     args = parser.parse_args()
     main(args.search_term, args.token, args.number_to_return, args.output)
+
+
+if __name__ == "__main__":
+    main_cli()
